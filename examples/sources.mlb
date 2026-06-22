@@ -1,0 +1,16 @@
+$(SML_LIB)/basis/basis.mlb
+
+(* the vendored pure GUI stack (sml-ui + its diamond) *)
+../src/deps.mlb
+
+(* pure halves of sml-window *)
+../src/wininput.sig
+../src/wininput.sml
+../src/settings.sig
+../src/settings.sml
+
+(* the impure minifb window shim (MLton _import; needs allowFFI) *)
+../src/window.sig
+../src/window.sml
+
+demo.sml

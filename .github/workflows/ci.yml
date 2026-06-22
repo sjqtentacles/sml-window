@@ -1,0 +1,66 @@
+name: CI
+
+# sml-window is an IMPURE TOOL.  CI is COMPILE-ONLY with respect to the window:
+# the real minifb/Cocoa window is never opened in CI (no display, macOS-only
+# FFI), and there is NO attempt to assert a byte-identical window across
+# compilers.  What CI does guarantee:
+#   - the PURE halves (WinInput + Settings, the deterministic event/model logic)
+#     pass byte-identically on BOTH MLton and Poly/ML;
+#   - the impure window SML (the _import shim) still type-checks under MLton
+#     (with allowFFI), so the FFI surface stays buildable.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  POLYML_VERSION: "5.9.1"
+
+jobs:
+  mlton:
+    name: MLton (pure tests + FFI typecheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MLton
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mlton
+      - name: Run the pure, deterministic test suite
+        run: make test
+      - name: Type-check the impure window shim (no link, no window)
+        run: mlton -default-ann 'allowFFI true' -stop tc examples/sources.mlb
+
+  polyml:
+    name: Poly/ML (pure tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Ubuntu apt package is Poly/ML 5.7.1 (2017), whose X86 code generator
+      # crashes on heavy arithmetic.  Build a current Poly/ML from source and
+      # cache the install (the graphics-stack lesson).
+      - name: Cache Poly/ML
+        id: cache-polyml
+        uses: actions/cache@v4
+        with:
+          path: /opt/polyml
+          key: polyml-${{ env.POLYML_VERSION }}-${{ runner.os }}
+      - name: Build Poly/ML ${{ env.POLYML_VERSION }}
+        if: steps.cache-polyml.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgmp-dev
+          curl -fsSL "https://github.com/polyml/polyml/archive/refs/tags/v${POLYML_VERSION}.tar.gz" -o polyml.tar.gz
+          tar xzf polyml.tar.gz
+          cd "polyml-${POLYML_VERSION}"
+          ./configure --prefix=/opt/polyml
+          make -j"$(nproc)"
+          make install
+      - name: Add Poly/ML to PATH
+        run: |
+          echo "/opt/polyml/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=/opt/polyml/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Run the pure, deterministic test suite
+        run: make test-poly

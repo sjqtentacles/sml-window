@@ -1,0 +1,59 @@
+(* deps.mlb - the vendored pure GUI stack, loaded FLAT.
+ *
+ * sml-window vendors sml-ui and its entire transitive pure dependency diamond
+ * (image/raster/color/inflate reached through BOTH the canvas2d chain AND the
+ * font chain).  As in sml-ui's own ui.mlb, every source file is listed exactly
+ * once here, in dependency order, so each opaquely-ascribed structure (notably
+ * Image.image) elaborates exactly once under MLton (dedupes by path) AND under
+ * the tools/polybuild Poly expander (which does not dedupe).
+ *
+ * This basis is PURE and dual-compiler (it is just sml-ui).  The impure FFI
+ * window shim is added on top of it only in the demo build, never here. *)
+
+$(SML_LIB)/basis/basis.mlb
+
+(* ---- shared graphics base ---- *)
+  ../lib/github.com/sjqtentacles/sml-color/color.sig
+  ../lib/github.com/sjqtentacles/sml-color/color.sml
+  ../lib/github.com/sjqtentacles/sml-inflate/inflate.sig
+  ../lib/github.com/sjqtentacles/sml-inflate/inflate.sml
+  ../lib/github.com/sjqtentacles/sml-image/image.sig
+  ../lib/github.com/sjqtentacles/sml-image/image.sml
+  ../lib/github.com/sjqtentacles/sml-raster/raster.sig
+  ../lib/github.com/sjqtentacles/sml-raster/raster.sml
+
+(* ---- svg backend chain (used by canvas2d) ---- *)
+  ../lib/github.com/sjqtentacles/sml-pretty/pretty.sig
+  ../lib/github.com/sjqtentacles/sml-pretty/pretty.sml
+  ../lib/github.com/sjqtentacles/sml-svg/svg.sig
+  ../lib/github.com/sjqtentacles/sml-svg/svg.sml
+
+(* ---- 2D drawing-command model ---- *)
+  ../lib/github.com/sjqtentacles/sml-canvas2d/canvas2d.sig
+  ../lib/github.com/sjqtentacles/sml-canvas2d/canvas2d.sml
+
+(* ---- bitmap font + unicode + text layout ---- *)
+  ../lib/github.com/sjqtentacles/sml-font/font.sig
+  ../lib/github.com/sjqtentacles/sml-font/font.sml
+  ../lib/github.com/sjqtentacles/sml-unicode/data.sml
+  ../lib/github.com/sjqtentacles/sml-unicode/unicode.sig
+  ../lib/github.com/sjqtentacles/sml-unicode/unicode.sml
+  ../lib/github.com/sjqtentacles/sml-text-layout/text_layout.sig
+  ../lib/github.com/sjqtentacles/sml-text-layout/text_layout.sml
+
+(* ---- layout solver + FRP ---- *)
+  ../lib/github.com/sjqtentacles/sml-layout/layout.sig
+  ../lib/github.com/sjqtentacles/sml-layout/layout.sml
+  ../lib/github.com/sjqtentacles/sml-signal/signal.sig
+  ../lib/github.com/sjqtentacles/sml-signal/signal.sml
+
+(* ---- the sml-ui toolkit (vendored verbatim) ---- *)
+  ../lib/github.com/sjqtentacles/sml-ui/ui.sig
+  ../lib/github.com/sjqtentacles/sml-ui/ui_prim.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_label.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_button.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_checkbox.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_slider.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_textfield.sml
+  ../lib/github.com/sjqtentacles/sml-ui/w_radio.sml
+  ../lib/github.com/sjqtentacles/sml-ui/ui.sml

@@ -1,0 +1,15 @@
+$(SML_LIB)/basis/basis.mlb
+
+(* the vendored pure GUI stack (sml-ui + its diamond) *)
+../src/deps.mlb
+
+(* the pure halves of sml-window under test *)
+../src/wininput.sig
+../src/wininput.sml
+../src/settings.sig
+../src/settings.sml
+
+harness.sml
+test.sml
+entry.sml
+main.sml
