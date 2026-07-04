@@ -42,9 +42,16 @@ window.*
 - **The pure logic is still dual-compiler tested.** The two FFI-free halves —
   `WinInput` (raw OS poll → `Ui.frameinput`) and `Settings` (the demo's model:
   `view` + `update`) — are ordinary total functions and pass **byte-identically
-  on both MLton and Poly/ML** (40 deterministic checks). CI runs those on both
+  on both MLton and Poly/ML** (43 deterministic checks). CI runs those on both
   compilers and additionally type-checks the impure shim under MLton; it never
   opens a window.
+- **Integer setting values are parsed within the signed 32-bit range.**
+  `Settings` reads numeric event values (theme, tab, quality) with a checked
+  `IntInf`-based parse that defaults out-of-range or malformed input to `0`.
+  Both MLton and Poly/ML use a fixed-width default `int` (32-bit and 63-bit
+  respectively), so a plain `Int.fromString` on an oversized value would raise
+  `Overflow` on MLton while succeeding on Poly/ML; the checked parse keeps the
+  two byte-identical.
 
 ## How minifb is linked
 

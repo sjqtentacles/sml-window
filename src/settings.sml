@@ -80,7 +80,15 @@ struct
     (* When the modal is closed, Ui.Modal renders its child directly, so a single
        Modal node serves both states. *)
 
-  fun parseInt s = case Int.fromString s of SOME i => i | NONE => 0
+  (* Parse an integer setting value, defaulting to 0 when absent, malformed, or
+     out of the signed 32-bit range.  Int.fromString RAISES Overflow past the
+     fixed Int width (32-bit on MLton, 63-bit on Poly/ML), so we parse via
+     IntInf and range-check to keep behavior identical across both compilers. *)
+  fun parseInt s =
+    case IntInf.fromString s of
+        SOME n => if n >= ~2147483648 andalso n <= 2147483647
+                  then IntInf.toInt n else 0
+      | NONE => 0
   fun parseReal s = case Real.fromString s of SOME r => r | NONE => 0.0
 
   fun apply (e : Ui.event, m : model) : model =

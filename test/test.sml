@@ -118,6 +118,12 @@ struct
       val mMulti = Settings.update
         [ ev ("grid", "toggle", "true"), ev ("tabs", "tab", "1")
         , ev ("mute", "toggle", "true") ] m0
+      (* An oversized integer setting value must not raise Overflow on 32-bit
+         int (MLton) nor diverge from Poly/ML; it falls back to the 0 default,
+         same as any other unparseable value. *)
+      val mThemeBig = Settings.update [ev ("theme", "select", "99999999999")] m0
+      val mThemeMax = Settings.update [ev ("theme", "select", "2147483648")] m0
+      val mTabBig   = Settings.update [ev ("tabs", "tab", "99999999999")] m0
     in
       section "Settings.update";
       checkBool "init wrap true"          (true, #wrap m0);
@@ -137,7 +143,10 @@ struct
       checkBool "multi: grid on"          (true, #grid mMulti);
       checkInt  "multi: tab=1"            (1, #tab mMulti);
       checkBool "multi: mute on"          (true, #mute mMulti);
-      checkBool "unknown event no-op"     (true, #wrap (Settings.update [ev ("x","y","z")] m0))
+      checkBool "unknown event no-op"     (true, #wrap (Settings.update [ev ("x","y","z")] m0));
+      checkInt  "oversized theme -> 0"    (0, #theme mThemeBig);
+      checkInt  "theme 2^31 -> 0"         (0, #theme mThemeMax);
+      checkInt  "oversized tab -> 0"      (0, #tab mTabBig)
     end
 
   (* ---- Settings.view renders through the live toolkit ---- *)
