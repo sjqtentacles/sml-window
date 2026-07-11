@@ -37,7 +37,7 @@ PURE_SRCS  := $(wildcard $(SRCDIR)/wininput.* $(SRCDIR)/settings.* $(SRCDIR)/dep
               $(wildcard $(LIBDIR)/*/*.sml $(LIBDIR)/*/*.sig $(LIBDIR)/*/*.mlb) \
               $(wildcard test/*.sml) $(TEST_MLB)
 
-.PHONY: all test poly test-poly all-tests minifb demo run clean distclean
+.PHONY: all test poly test-poly verify-identical all-tests minifb demo run clean distclean
 
 all: test
 
@@ -54,7 +54,7 @@ $(BIN)/test-poly: $(PURE_SRCS) tools/polybuild | $(BIN)
 test-poly: $(BIN)/test-poly
 	$(BIN)/test-poly
 
-all-tests: test test-poly
+all-tests: test test-poly verify-identical
 
 # ---- minifb (impure FFI dependency) -------------------------------------
 # Builds minifb as a static library.  Run once; cached under third_party/.
@@ -90,3 +90,11 @@ clean:
 
 distclean: clean
 	rm -rf third_party
+
+# The dual-compiler contract: both suites must print byte-identical output.
+# Recursive make -s captures the raw suite stdout regardless of poly strategy.
+verify-identical:
+	$(MAKE) -s test > $(BIN)/out-mlton.txt
+	$(MAKE) -s test-poly > $(BIN)/out-poly.txt
+	diff $(BIN)/out-mlton.txt $(BIN)/out-poly.txt
+	@echo "byte-identical: OK"
