@@ -1,7 +1,7 @@
 # sml-window build  (IMPURE minifb desktop tool -- NOT a pure dual-compiler library)
 #
 #   make test        build + run the PURE test suite under MLton
-#   make test-poly   build + run the PURE test suite under Poly/ML (5.9.1)
+#   make test-poly   build + run the PURE test suite under Poly/ML (5.9.2)
 #   make all-tests   run the pure suite under both compilers (must agree)
 #   make minifb      fetch + build the vendored minifb static lib (one-time)
 #   make demo        build bin/demo (the real window; requires `make minifb` first)
