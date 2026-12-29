@@ -7,7 +7,8 @@ name: CI
 #   - the PURE halves (WinInput + Settings, the deterministic event/model logic)
 #     pass byte-identically on BOTH MLton and Poly/ML;
 #   - the impure window SML (the _import shim) still type-checks under MLton
-#     (with allowFFI), so the FFI surface stays buildable.
+#     (with allowFFI), so the FFI surface stays buildable, and passes its tests
+#     against a fake minifb.
 
 on:
   push:
@@ -32,6 +33,8 @@ jobs:
         run: make test
       - name: Type-check the impure window shim (no link, no window)
         run: mlton -default-ann 'allowFFI true' -stop tc examples/sources.mlb
+      - name: Test the window shim against a fake minifb (no display)
+        run: make test-shim
 
   polyml:
     name: Poly/ML (pure tests)

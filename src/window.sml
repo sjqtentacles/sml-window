@@ -21,10 +21,21 @@ struct
     in CharArray.copyVec { src = s, dst = a, di = 0 }; a end
 
   fun open_ title { width, height } =
-    c_open (cstr title, width, height) <> 0
+    width > 0 andalso height > 0
+    andalso c_open (cstr title, width, height) <> 0
 
   fun update ({ width, height, data } : Image.image) =
-    c_update (data, width, height) <> 0
+    let
+      (* Image.image is a plain record, so nothing else ties `data` to the size.
+         Divide rather than multiply: 4 * width * height can overflow. *)
+      val bytes = Word8Vector.length data
+      val sized = width > 0 andalso height > 0
+                  andalso bytes mod 4 = 0
+                  andalso (bytes div 4) mod width = 0
+                  andalso (bytes div 4) div width = height
+    in
+      sized andalso c_update (data, width, height) <> 0
+    end
 
   fun drain f =
     let fun go acc = case f () of ~1 => List.rev acc | v => go (v :: acc)

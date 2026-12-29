@@ -45,7 +45,8 @@ sig
   (* Translate a raw poll into a pure Ui.frameinput, returning the next state.
      Button-down edge -> Mouse(Down); button-up edge -> Mouse(Up) (the toolkit's
      "click"); a moved pointer -> Mouse(Move); each typed codepoint -> Char (its
-     UTF-8 bytes); the Tab key -> FocusNext; every other special key -> Key. *)
+     UTF-8 bytes), except that ASCII control codes (below 0x20, and 0x7F) are
+     dropped, since those keys arrive in `keys`; the Tab key -> FocusNext; every other special key -> Key. *)
   val step : t -> raw -> t * Ui.frameinput
 
   (* UTF-8 encode one unicode scalar value (exposed for testing). Out-of-range

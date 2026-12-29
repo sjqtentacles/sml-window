@@ -6,6 +6,8 @@ $(SML_LIB)/basis/basis.mlb
 (* the pure halves of sml-window under test *)
 ../src/wininput.sig
 ../src/wininput.sml
+../src/textedit.sig
+../src/textedit.sml
 ../src/settings.sig
 ../src/settings.sml
 

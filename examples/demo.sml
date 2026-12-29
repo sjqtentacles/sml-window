@@ -10,7 +10,7 @@
 
    The loop is the textbook immediate-mode shape, and every interesting step is
    PURE:
-     poll  (impure)  -> WinInput.step (pure) -> Ui.render (pure)
+     poll  (impure)  -> WinInput.step, TextEdit.backspace (pure) -> Ui.render (pure)
      -> Settings.update (pure) -> Window.update/blit (impure).  *)
 
 structure Demo =
@@ -23,32 +23,14 @@ struct
   val font = Font.parseBdf (readFile "data/font5x7.bdf")
   val cfg = { width = W, height = H, font = font, theme = Ui.defaultTheme }
 
-  (* Apply a Backspace (a special Key the toolkit itself ignores) to the focused
-     text field's retained buffer, trimming one trailing UTF-8 code point. *)
-  fun dropLastUtf8 s =
-    let
-      val n = String.size s
-      fun isCont c = Char.ord c >= 0x80 andalso Char.ord c < 0xC0
-      fun back i = if i > 0 andalso isCont (String.sub (s, i - 1)) then back (i - 1) else i
-    in if n = 0 then "" else String.substring (s, 0, back (n - 1)) end
-
-  fun handleBackspace (uiSt, raw : WinInput.raw) =
-    if List.exists (fn k => k = WinInput.keyBackspace) (#keys raw) then
-      (case Ui.focusOf uiSt of
-         SOME id =>
-           let val cur = case Ui.textOf uiSt id of SOME t => t | NONE => ""
-           in Ui.setText uiSt id (dropLastUtf8 cur) end
-       | NONE => uiSt)
-    else uiSt
-
   fun loop (winSt, uiSt, model) =
     let
       val raw = Window.poll ()
-      val uiSt1 = handleBackspace (uiSt, raw)
       val (winSt', fi) = WinInput.step winSt raw
       val tree = Settings.view model
+      val (uiSt1, edits) = TextEdit.backspace tree (uiSt, raw)
       val { state = uiSt2, events, image } = Ui.render cfg uiSt1 fi tree
-      val model' = Settings.update events model
+      val model' = Settings.update (edits @ events) model
       val alive = Window.update image
       val _ = Window.waitSync ()
     in

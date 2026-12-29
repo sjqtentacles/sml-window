@@ -67,7 +67,10 @@ struct
         if nowDown andalso not (#down prev) then [Ui.Mouse (Ui.Down (fx, fy))]
         else if (not nowDown) andalso #down prev then [Ui.Mouse (Ui.Up (fx, fy))]
         else []
-      val charEv = List.map (fn cp => Ui.Char (utf8 cp)) (#chars r)
+      (* Some backends report Enter, Tab, Escape or Backspace as text too. *)
+      fun isControl cp = (cp >= 0 andalso cp < 0x20) orelse cp = 0x7F
+      val charEv = List.map (fn cp => Ui.Char (utf8 cp))
+                            (List.filter (not o isControl) (#chars r))
       val keyEv  = List.map keyInput (#keys r)
 
       val keys = moveEv @ edgeEv @ charEv @ keyEv
