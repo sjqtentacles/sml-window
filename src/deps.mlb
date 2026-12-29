@@ -50,6 +50,7 @@ $(SML_LIB)/basis/basis.mlb
 (* ---- the sml-ui toolkit (vendored verbatim) ---- *)
   ../lib/github.com/sjqtentacles/sml-ui/ui.sig
   ../lib/github.com/sjqtentacles/sml-ui/ui_prim.sml
+  ../lib/github.com/sjqtentacles/sml-ui/ui_raster.sml
   ../lib/github.com/sjqtentacles/sml-ui/w_label.sml
   ../lib/github.com/sjqtentacles/sml-ui/w_button.sml
   ../lib/github.com/sjqtentacles/sml-ui/w_checkbox.sml
