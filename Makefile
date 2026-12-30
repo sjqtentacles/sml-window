@@ -2,6 +2,7 @@
 #
 #   make test        build + run the PURE test suite under MLton
 #   make test-poly   build + run the PURE test suite under Poly/ML (5.9.2)
+#   make test-shim   test the window shim against a fake minifb (MLton + cc, no display)
 #   make all-tests   run the pure suite under both compilers (must agree)
 #   make minifb      fetch + build the vendored minifb static lib (one-time)
 #   make demo        build bin/demo (the real window; requires `make minifb` first)
@@ -9,10 +10,11 @@
 #   make clean       remove build artifacts (keeps third_party/)
 #   make distclean   also remove the built minifb
 #
-# The PURE halves (WinInput, Settings) are deterministic and dual-compiler.
+# The PURE halves (WinInput, TextEdit, Settings) are deterministic and dual-compiler.
 # The window itself (src/window.sml + c/smlwin.c over minifb) is the one
-# quarantined impure, compiler-specific (MLton _import) edge and has NO
-# deterministic tests -- it is smoke-tested by actually opening a window.
+# quarantined impure, compiler-specific (MLton _import) edge: `make test-shim`
+# tests it against a fake minifb, and the real thing is smoke-tested by
+# actually opening a window.
 
 MLTON      ?= mlton
 BIN        := bin
@@ -33,11 +35,11 @@ MINIFB_INC  := $(MINIFB_DIR)/include
 # with `cc`, not `c++`, so the C++ runtime must be requested explicitly).
 MAC_FRAMEWORKS := -framework Cocoa -framework Metal -framework MetalKit -framework QuartzCore -lc++
 
-PURE_SRCS  := $(wildcard $(SRCDIR)/wininput.* $(SRCDIR)/settings.* $(SRCDIR)/deps.mlb) \
+PURE_SRCS  := $(wildcard $(SRCDIR)/wininput.* $(SRCDIR)/textedit.* $(SRCDIR)/settings.* $(SRCDIR)/deps.mlb) \
               $(wildcard $(LIBDIR)/*/*.sml $(LIBDIR)/*/*.sig $(LIBDIR)/*/*.mlb) \
               $(wildcard test/*.sml) $(TEST_MLB)
 
-.PHONY: all test poly test-poly verify-identical all-tests minifb demo run clean distclean
+.PHONY: all test poly test-poly test-shim verify-identical all-tests minifb demo run clean distclean
 
 all: test
 
@@ -53,6 +55,16 @@ $(BIN)/test-poly: $(PURE_SRCS) tools/polybuild | $(BIN)
 
 test-poly: $(BIN)/test-poly
 	$(BIN)/test-poly
+
+# ---- the window shim against a fake minifb (MLton-only, headless) --------
+SHIM_SRCS := $(wildcard test/shim/*) c/smlwin.c $(SRCDIR)/window.sig $(SRCDIR)/window.sml
+
+$(BIN)/test-shim: $(SHIM_SRCS) $(PURE_SRCS) | $(BIN)
+	$(MLTON) -default-ann 'allowFFI true' -cc-opt '-Itest/shim' \
+	  -output $@ test/shim/sources.mlb c/smlwin.c test/shim/minifb_fake.c
+
+test-shim: $(BIN)/test-shim
+	$(BIN)/test-shim
 
 all-tests: test test-poly verify-identical
 

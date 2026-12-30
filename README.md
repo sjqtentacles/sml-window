@@ -39,12 +39,12 @@ window.*
   **MLton 20210117** on macOS/arm64, linking minifb's Cocoa/Metal backend.
   minifb itself is cross-platform (Windows, X11, Wayland), so porting the link
   flags is the only work needed elsewhere — but this repo only claims macOS.
-- **The pure logic is still dual-compiler tested.** The two FFI-free halves —
-  `WinInput` (raw OS poll → `Ui.frameinput`) and `Settings` (the demo's model:
-  `view` + `update`) — are ordinary total functions and pass **byte-identically
-  on both MLton and Poly/ML** (43 deterministic checks). CI runs those on both
-  compilers and additionally type-checks the impure shim under MLton; it never
-  opens a window.
+- **The pure logic is still dual-compiler tested.** The FFI-free parts —
+  `WinInput` (raw OS poll → `Ui.frameinput`), `TextEdit` (Backspace in a text
+  field) and `Settings` (the demo's model: `view` + `update`) — are ordinary total functions and pass **byte-identically
+  on both MLton and Poly/ML** (70 deterministic checks). CI runs those on both
+  compilers; under MLton it also type-checks the impure shim and tests it
+  against a fake minifb (`make test-shim`). It never opens a window.
 - **Integer setting values are parsed within the signed 32-bit range.**
   `Settings` reads numeric event values (theme, tab, quality) with a checked
   `IntInf`-based parse that defaults out-of-range or malformed input to `0`.
@@ -89,6 +89,7 @@ make run         # build + open the interactive window  (macOS, NEEDS A DISPLAY)
 make test        # the PURE test suite under MLton (deterministic, no window)
 make test-poly   # the PURE test suite under Poly/ML (byte-identical)
 make all-tests   # both — must agree
+make test-shim   # the C shim + Window against a fake minifb (MLton, no display)
 
 ./bin/demo --shot assets/window.png   # drive the live UI on screen + save the frame
 ```
@@ -107,14 +108,20 @@ make all-tests   # both — must agree
   x/y + button, typed unicode code points, special keys) into the pure
   `Ui.frameinput`: button press/release edges become `Mouse(Down)`/`Mouse(Up)`
   (the toolkit's "click"), pointer motion becomes `Mouse(Move)`, code points
-  become UTF-8 `Char`s, and Tab becomes `FocusNext`.
+  become UTF-8 `Char`s (ASCII control codes are dropped), and Tab becomes
+  `FocusNext`.
+- **`TextEdit` (pure, tested).** Applies Backspace, which `sml-ui` leaves to the
+  host, to the focused text field: one code point per press, reported as the same
+  `input` event typing fires.
 - **`Settings` (pure, tested).** The demo's whole application model: `view`
   builds the `sml-ui` widget tree from the model, and `update` folds the
   toolkit's fired events (`toggle`, `select`, `change`, `tab`, `menu`, `open`,
   `close`, `input`, `click`) back into it.
 - **`Window` (impure, MLton `_import`).** The thin minifb shim: `open_`,
   `update` (blit an `Image.image` + pump events), `poll` (→ `WinInput.raw`),
-  `waitSync`, `close`.
+  `waitSync`, `close`. One window at a time: `open_` returns `false` while one is
+  open. `update` refuses an image whose data does not match its size, and the
+  mouse position stays in image pixels when the window is resized.
 
 Because the entire input→model→view path is pure, the interesting behaviour is
 unit-tested headlessly (including an integration test that routes a

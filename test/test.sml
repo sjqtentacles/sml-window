@@ -3,7 +3,7 @@
    sml-window is an IMPURE tool (it opens a real OS window via minifb), but its
    two pure cores - WinInput (raw OS poll -> Ui.frameinput) and Settings (the
    demo's model: view + update) - are ordinary total functions and are tested
-   here byte-identically.  One integration test also routes a WinInput-produced
+   here byte-identically, as is TextEdit (Backspace in a text field).  One integration test also routes a WinInput-produced
    click through the LIVE sml-ui engine to prove the end-to-end input path. *)
 
 structure Tests =
@@ -74,6 +74,14 @@ struct
       checkBool "tab -> FocusNext"         (true, hasFocusNext fi5);
       checkIntList "escape -> Key code"    ([WinInput.keyEscape], keyCodes fi5);
       checkBool "moved pointer -> Move"    (true, hasMove fi6);
+      let
+        fun typedFrom cps =
+          typedOf (#2 (WinInput.step s3 { mouse_x = 10, mouse_y = 20, mouse_down = false
+                                        , chars = cps, keys = [] }))
+      in
+        checkString "control codes are not text" ("", typedFrom [0, 8, 9, 13, 27, 0x1F, 0x7F]);
+        checkString "text around control codes"  ("a ~\194\128", typedFrom [97, 13, 32, 126, 127, 0x80])
+      end;
       checkBool "emptyRaw not down"        (false, #mouse_down raw0)
     end
 
@@ -149,6 +157,84 @@ struct
       checkInt  "oversized tab -> 0"      (0, #tab mTabBig)
     end
 
+  (* ---- TextEdit ---- *)
+  fun rawKeys ks : WinInput.raw =
+    { mouse_x = ~1, mouse_y = ~1, mouse_down = false, chars = [], keys = ks }
+  val bksp = WinInput.keyBackspace
+
+  fun textEditTests () =
+    let
+      val field = Ui.TextField { id = "name", value = "ADA" }
+      val focused = Ui.setFocus Ui.init (SOME "name")
+      fun edit tree st ks =
+        let val (st', evs) = TextEdit.backspace tree (st, rawKeys ks)
+        in [ Option.getOpt (Ui.textOf st' "name", "-")
+           , String.concatWith ";"
+               (map (fn { id, kind, value } => id ^ "/" ^ kind ^ "/" ^ value) evs) ]
+        end
+      fun modal (open_, child) =
+        Ui.Modal { id = "m", title = "M", open_ = open_, child = child }
+      fun column ws = Ui.Panel { dir = Layout.Column, gap = 0.0, children = ws }
+      fun tabs active =
+        Ui.Tabs { id = "t", labels = ["A", "B"], active = active
+                , pages = [Ui.Label "x", field] }
+
+      (* the whole demo path: Tab focuses NAME, then Backspace, then typing *)
+      val cfg = config (540, 470)
+      fun frame ks cs (win, st, m) =
+        let
+          val raw = { mouse_x = ~1, mouse_y = ~1, mouse_down = false, chars = cs, keys = ks }
+          val (win', fi) = WinInput.step win raw
+          val tree = Settings.view m
+          val (st1, edits) = TextEdit.backspace tree (st, raw)
+          val { state, events, ... } = Ui.frame cfg st1 fi tree
+        in (win', state, Settings.update (edits @ events) m) end
+      val s1 = frame [WinInput.keyTab] [] (WinInput.init, Ui.init, Settings.init)
+      val s2 = frame [bksp] [] s1
+      val s3 = frame [] [69] s2
+    in
+      section "TextEdit.dropLast";
+      checkString "empty"              ("", TextEdit.dropLast "");
+      checkString "one ASCII char"     ("", TextEdit.dropLast "a");
+      checkString "ASCII"              ("a", TextEdit.dropLast "ab");
+      checkString "2 bytes"            ("a", TextEdit.dropLast "a\195\169");
+      checkString "3 bytes"            ("", TextEdit.dropLast "\226\130\172");
+      checkString "4 bytes"            ("x", TextEdit.dropLast "x\240\159\152\128");
+      checkString "ASCII after 2 bytes"("\195\169", TextEdit.dropLast "\195\169b");
+      checkString "2 bytes twice"      ("\195\169", TextEdit.dropLast "\195\169\195\169");
+      checkString "stray continuation" ("a", TextEdit.dropLast "a\169");
+      checkString "cut-off sequence"   ("a\226", TextEdit.dropLast "a\226\130");
+
+      section "TextEdit.backspace";
+      checkStringList "starts from the widget value"
+        (["AD", "name/input/AD"], edit field focused [bksp]);
+      checkStringList "starts from the buffer once there is one"
+        (["x", "name/input/x"], edit field (Ui.setText focused "name" "xy") [bksp]);
+      checkStringList "once per press"
+        (["A", "name/input/A"], edit field focused [bksp, WinInput.keyLeft, bksp]);
+      checkStringList "more presses than text"
+        (["", "name/input/"], edit field focused [bksp, bksp, bksp, bksp]);
+      checkStringList "empty field: no event"
+        (["", ""], edit field (Ui.setText focused "name" "") [bksp]);
+      checkStringList "other keys" (["-", ""], edit field focused [WinInput.keyLeft]);
+      checkStringList "no focus"   (["-", ""], edit field Ui.init [bksp]);
+      checkStringList "field not in the tree"
+        (["-", ""], edit (Ui.Label "x") focused [bksp]);
+      checkStringList "field on the active tab"
+        (["AD", "name/input/AD"], edit (tabs 1) focused [bksp]);
+      checkStringList "field on a hidden tab" (["-", ""], edit (tabs 0) focused [bksp]);
+      checkStringList "field in an open modal"
+        (["AD", "name/input/AD"], edit (modal (true, column [field])) focused [bksp]);
+      checkStringList "field in a closed modal's child"
+        (["AD", "name/input/AD"], edit (modal (false, field)) focused [bksp]);
+      checkStringList "field behind an open modal"
+        (["-", ""], edit (column [field, modal (true, Ui.Label "x")]) focused [bksp]);
+
+      section "Backspace through the demo's frame path";
+      checkString "Tab then Backspace edits the model" ("AD", #name (#3 s2));
+      checkString "typing continues from there"        ("ADE", #name (#3 s3))
+    end
+
   (* ---- Settings.view renders through the live toolkit ---- *)
   fun digest ({ width, height, data } : Image.image) =
     let
@@ -178,5 +264,5 @@ struct
 
   fun run () =
     ( utf8Tests (); stepTests (); integrationTests ()
-    ; settingsTests (); renderTests () )
+    ; settingsTests (); textEditTests (); renderTests () )
 end

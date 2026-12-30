@@ -1,0 +1,10 @@
+$(SML_LIB)/basis/basis.mlb
+
+../../src/deps.mlb
+../../src/wininput.sig
+../../src/wininput.sml
+../../src/window.sig
+../../src/window.sml
+
+../harness.sml
+shim.sml

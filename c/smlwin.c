@@ -26,6 +26,12 @@
 #define SW_UP        1003
 #define SW_DOWN      1004
 
+/* mfb_update_state values after which the window no longer exists (minifb has
+ * freed it).  Its other negative states leave the window open.  Numeric because
+ * minifb renamed the enum constants between versions. */
+#define SW_STATE_EXIT           (-1)
+#define SW_STATE_INVALID_WINDOW (-2)
+
 static struct mfb_window *g_win = NULL;
 static uint32_t *g_buf = NULL;
 static int g_w = 0, g_h = 0;
@@ -67,12 +73,13 @@ static void on_key(struct mfb_window *w, mfb_key key, mfb_key_mod mod, bool pres
 }
 
 /* Open the window. `title` must be a NUL-terminated C string.
- * Returns 1 on success, 0 on failure. */
+ * Returns 1 on success, 0 on failure or if a window is already open. */
 int smlwin_open(const char *title, int w, int h) {
-    if (g_win) return 1;
+    if (g_win) return 0;
     g_win = mfb_open_ex(title, (unsigned)w, (unsigned)h, MFB_WF_RESIZABLE);
     if (!g_win) return 0;
     g_w = w; g_h = h;
+    free(g_buf);   /* left over if the user closed the previous window */
     g_buf = (uint32_t *)malloc((size_t)w * (size_t)h * sizeof(uint32_t));
     if (!g_buf) { mfb_close(g_win); g_win = NULL; return 0; }
     memset(g_buf, 0, (size_t)w * (size_t)h * sizeof(uint32_t));
@@ -83,8 +90,14 @@ int smlwin_open(const char *title, int w, int h) {
 }
 
 /* Block until the next frame slot (caps the loop near the target FPS so the
- * demo does not busy-spin).  Returns 0 if the window is gone. */
-int smlwin_wait(void) { return (g_win && mfb_wait_sync(g_win)) ? 1 : 0; }
+ * demo does not busy-spin).  Returns 0 if the window is gone; minifb has then
+ * freed it, so the pointer must not be used again. */
+int smlwin_wait(void) {
+    if (!g_win) return 0;
+    if (mfb_wait_sync(g_win)) return 1;
+    g_win = NULL;
+    return 0;
+}
 
 /* Blit an RGBA8 buffer (w*h*4 bytes, R,G,B,A order, top-left origin: exactly
  * sml-image's Image.image `data`) and pump events.  Returns 1 to keep going,
@@ -106,11 +119,27 @@ int smlwin_update(const unsigned char *rgba, int w, int h) {
             g_buf[i] = MFB_ARGB(0xFF, r, g, b);
         }
     }
-    return mfb_update_ex(g_win, g_buf, (unsigned)w, (unsigned)h) >= 0 ? 1 : 0;
+    {
+        int state = (int)mfb_update_ex(g_win, g_buf, (unsigned)w, (unsigned)h);
+        if (state == SW_STATE_EXIT || state == SW_STATE_INVALID_WINDOW) g_win = NULL;
+        return state >= 0 ? 1 : 0;
+    }
 }
 
-int smlwin_mouse_x(void)    { return g_win ? mfb_get_mouse_x(g_win) : 0; }
-int smlwin_mouse_y(void)    { return g_win ? mfb_get_mouse_y(g_win) : 0; }
+/* minifb reports the mouse in window coordinates but stretches the framebuffer
+ * to the window, so scale back to framebuffer pixels (rounding down, so that a
+ * position left of or above the window stays negative). */
+static int to_fb(int pos, int fb, unsigned win) {
+    long long n = (long long)pos * fb, d = (long long)win;
+    if (d <= 0 || d == fb) return pos;
+    return (int)(n >= 0 ? n / d : -((-n + d - 1) / d));
+}
+int smlwin_mouse_x(void) {
+    return g_win ? to_fb(mfb_get_mouse_x(g_win), g_w, mfb_get_window_width(g_win)) : 0;
+}
+int smlwin_mouse_y(void) {
+    return g_win ? to_fb(mfb_get_mouse_y(g_win), g_h, mfb_get_window_height(g_win)) : 0;
+}
 int smlwin_mouse_down(void) {
     if (!g_win) return 0;
     const uint8_t *b = mfb_get_mouse_button_buffer(g_win);
